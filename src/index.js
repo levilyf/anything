@@ -1,10 +1,26 @@
 import { DurableObject } from "cloudflare:workers";
-import { createModels } from "@earendil-works/pi-ai/models";
-import { nvidiaProvider } from "@earendil-works/pi-ai/providers/nvidia";
+import { createModels, createProvider } from "@earendil-works/pi-ai/models";
+import { envApiKeyAuth } from "@earendil-works/pi-ai/auth/helpers";
+import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { createRegistry, Harness } from "@earendil-works/pi-durable";
 import { obj, str } from "@earendil-works/pi-schema";
 import { PiHarness } from "agents/harness/pi";
 import { Lifecycle } from "agents/lifecycle";
+
+const MODEL_ID = "nvidia/nemotron-3-ultra-550b-a55b";
+const model = {
+  id: MODEL_ID,
+  name: "Nemotron 3 Ultra 550B",
+  api: "openai-completions",
+  provider: "nvidia",
+  baseUrl: "https://integrate.api.nvidia.com/v1",
+  reasoning: true,
+  input: ["text"],
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  contextWindow: 131072,
+  maxTokens: 8192,
+  compat: { supportsReasoningEffort: false }
+};
 
 const json = (data, status = 200) => Response.json(data, {
   status, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" }
@@ -61,24 +77,36 @@ export class Assistant extends DurableObject {
     super(ctx, env);
     this.registry = createRegistry();
     const models = createModels();
-    models.setProvider(nvidiaProvider());
-    const model = models.getModel("nvidia", "nvidia/nemotron-3-ultra-550b-a55b");
-    if (!model) throw new Error("Nemotron 3 Ultra is not present in the registered NVIDIA model catalog.");
+    const nvidia = createProvider({
+      id: "nvidia",
+      name: "NVIDIA NIM",
+      baseUrl: "https://integrate.api.nvidia.com/v1",
+      auth: { apiKey: envApiKeyAuth("NVIDIA API key", ["NVIDIA_API_KEY"]) },
+      models: [model],
+      api: openAICompletionsApi()
+    });
+    models.setProvider(nvidia);
+    const selectedModel = models.getModel("nvidia", MODEL_ID);
+    if (!selectedModel) throw new Error("Nemotron 3 Ultra model registration failed.");
     this.harness = new PiHarness({
       harness: ({ storage, context, instrument }) =>
         Harness.open(storage, instrument({ models, registry: this.registry }), context),
-      defaults: { model, maxTurns: 8 }
+      defaults: { model: selectedModel, maxTurns: 8 }
     });
     this.lifecycle = Lifecycle.install(this).use(this.harness);
     installAnythingTools(this.registry, env.DB);
   }
+
   async ask(prompt) {
     const text = clean(prompt, 12000);
     if (!text) throw new Error("Prompt is required.");
     const result = await this.harness.prompt(text);
     return { text: result.text ?? "", status: result.status ?? "done" };
   }
-  async agentStatus() { return { busy: await this.harness.busy() }; }
+
+  async agentStatus() {
+    return { busy: await this.harness.busy() };
+  }
 }
 
 async function handleApi(request, env) {
@@ -86,7 +114,7 @@ async function handleApi(request, env) {
   const path = url.pathname;
 
   if (path === "/api/health" && request.method === "GET")
-    return json({ ok: true, app: "anything", version: "0.1.0", agent: "pi-durable" });
+    return json({ ok: true, app: "anything", version: "0.1.0", agent: "pi-durable", provider: "nvidia-nim", model: MODEL_ID });
 
   if (path === "/api/projects" && request.method === "GET") {
     const result = await env.DB.prepare("SELECT id,name,description,status,created_at,updated_at FROM projects ORDER BY updated_at DESC LIMIT 100").all();
@@ -103,7 +131,7 @@ async function handleApi(request, env) {
     return json({ project: { id: projectId,name,description,status:"draft" } }, 201);
   }
 
-  const projectMatch = path.match(/^\/api\/projects\/([0-9a-f-]+)$/i);
+  const projectMatch = path.match(/^\\/api\\/projects\\/([0-9a-f-]+)$/i);
   if (projectMatch && request.method === "GET") {
     const projectId = projectMatch[1];
     const project = await env.DB.prepare("SELECT id,name,description,status,created_at,updated_at FROM projects WHERE id=?").bind(projectId).first();
@@ -116,7 +144,7 @@ async function handleApi(request, env) {
     return json({ project,references:references.results??[],analyses:analyses.results??[],activity:activity.results??[] });
   }
 
-  const refsMatch = path.match(/^\/api\/projects\/([0-9a-f-]+)\/references$/i);
+  const refsMatch = path.match(/^\\/api\\/projects\\/([0-9a-f-]+)\\/references$/i);
   if (refsMatch && request.method === "POST") {
     const projectId = refsMatch[1], body = await request.json();
     const allowed = ["website","screenshot","figma","repository","api_docs","recording","description","other"];
