@@ -6,7 +6,7 @@ Anything uses the Cloudflare Agents SDK's Pi harness integration. Pi is not reim
 
 - Pi Durable + PiHarness: Pi's agent loop, transcript, tool execution, retries, and crash recovery.
 - SQLite-backed Durable Object: owner-scoped assistant instance; Pi session data is stored in the object's SQLite database.
-- NVIDIA NIM through Pi AI's built-in NVIDIA provider, using Nemotron 3 Ultra.
+- NVIDIA NIM through a Pi AI custom OpenAI-compatible provider, using Nemotron 3 Ultra.
 - Worker + Static Assets: same-origin API and workspace UI.
 - D1: existing project, reference, analysis, artifact, and activity records.
 - GitHub main: source of truth.
@@ -22,7 +22,7 @@ Anything uses the Cloudflare Agents SDK's Pi harness integration. Pi is not reim
 
 ## Model configuration
 
-The Pi AI NVIDIA provider is registered with model ID `nvidia/nemotron-3-ultra-550b-a55b`. It uses NVIDIA NIM's OpenAI-compatible API endpoint through the built-in provider implementation.
+A Pi AI custom OpenAI-compatible provider registers model ID `nvidia/nemotron-3-ultra-550b-a55b` and targets `https://integrate.api.nvidia.com/v1`.
 
 Store the API key as a Cloudflare Worker secret named **`NVIDIA_API_KEY`**. The Worker has `nodejs_compat` and `nodejs_compat_populate_process_env` enabled, so Pi AI can resolve the secret through `process.env`. The key must never be committed to GitHub or exposed to the browser.
 
