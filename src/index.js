@@ -34,7 +34,7 @@ function safePublicUrl(input) {
   try { url = new URL(input); } catch { throw new Error("Invalid website URL."); }
   const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (!["http:","https:"].includes(url.protocol) || url.username || url.password ||
-      (url.port && !["80","443"].includes(url.port)) || !host.includes(".") ||
+      (url.port && url.port !== (url.protocol === "https:" ? "443" : "80")) || !host.includes(".") ||
       host.includes(":") || /^[0-9.]+$/.test(host) || host === "localhost" ||
       host.endsWith(".localhost") || host.endsWith(".local") ||
       host.endsWith(".internal") || host.endsWith(".test") ||
@@ -56,8 +56,10 @@ function cleanHtmlText(value, max = 500) {
 }
 
 function htmlAttr(tag, name) {
-  const re = new RegExp("\\b" + name + "\\s*=\\s*[\\"']([^\\"']*)[\\"']", "i");
-  return tag.match(re)?.[1] || "";
+  const prefix = "\\b" + name + "\\s*=\\s*";
+  const doubleQuoted = tag.match(new RegExp(prefix + "\"([^\"]*)\"", "i"));
+  const singleQuoted = tag.match(new RegExp(prefix + "'([^']*)'", "i"));
+  return doubleQuoted?.[1] ?? singleQuoted?.[1] ?? "";
 }
 
 async function inspectPublicHtml(input) {
