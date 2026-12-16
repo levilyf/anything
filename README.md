@@ -2,25 +2,30 @@
 
 A private-first, single-user workspace for investigating digital products and turning references into working software.
 
-## Status
+## Stack
 
-Early foundation. Product scope and architecture are being defined before implementation.
+- Cloudflare Workers + Static Assets
+- Cloudflare D1 for project data
+- SQLite-backed Durable Object for the Pi agent
+- Cloudflare Agents SDK + Pi Durable (PiHarness)
+- Workers AI through Pi AI
+- GitHub main as the source of truth
 
-## Principles
+## Development
 
-- Single-user and private-first in V1.
-- GitHub is the source of truth for application code.
-- Cloudflare is the hosting platform.
-- Clearly separate observed facts from assumptions and inferred behavior.
-- Never store secrets, API keys, private user data, or private reference material in this repository.
-- Do not execute generated or untrusted code inside the main application Worker.
+Install dependencies and run locally with npm install and npm run dev.
+Deploy with npm run deploy.
 
-## Initial scope
+## Current foundation
 
-Start with website references: URLs, screenshots, and written descriptions. Expand to repositories, APIs, app flows, design systems, and other digital artifacts in later stages.
+- Workspace UI with project creation and listing
+- D1-backed project and reference APIs
+- PiHarness agent running through a Durable Object
+- Pi tools for listing projects and reading project context
+- Workers AI model provider integration
 
-## Documentation
+The normal Pi CLI and its Node process are not run inside Workers. Anything uses Cloudflare's supported Pi Durable + PiHarness integration. REA remains an internal methodology/tooling layer and will be adapted into Worker-compatible Pi extensions rather than running a local stdio server.
 
-- [Product brief](docs/PRODUCT.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Security principles](docs/SECURITY.md)
+The workspace remains unexposed: workers.dev is disabled and no public route is configured. Configure a private access method before making it reachable.
+
+See docs/ARCHITECTURE.md and docs/SECURITY.md.
