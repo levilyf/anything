@@ -26,7 +26,7 @@ Deploy with npm run deploy.
 
 ## Required secret
 
-Set the Cloudflare Worker secret **`NVIDIA_API_KEY`**. Pi AI's built-in NVIDIA provider reads this exact environment variable; Cloudflare's `nodejs_compat_populate_process_env` flag makes Worker secrets available to it through `process.env`.
+Set the Cloudflare Worker secret **`NVIDIA_API_KEY`**. Anything registers a Pi AI OpenAI-compatible provider for NVIDIA NIM. Its `envApiKeyAuth` reads this exact environment variable; Cloudflare's `nodejs_compat_populate_process_env` flag makes Worker secrets available through `process.env`.
 
 Never put the key in GitHub, source files, browser code, or chat.
 
