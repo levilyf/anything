@@ -3,12 +3,11 @@
   "name":"anything",
   "main":"src/index.js",
   "compatibility_date":"2026-12-16",
-  "compatibility_flags":["nodejs_compat"],
+  "compatibility_flags":["nodejs_compat","nodejs_compat_populate_process_env"],
   "workers_dev":false,
   "observability":{"enabled":true,"traces":{"enabled":true}},
   "assets":{"directory":"./public","binding":"ASSETS","run_worker_first":["/api/*"]},
   "d1_databases":[{"binding":"DB","database_name":"anything","database_id":"3ab1bdb0-49ef-4f06-b94d-ceb38533bee3"}],
-  "ai":{"binding":"AI"},
   "durable_objects":{"bindings":[{"name":"ASSISTANT","class_name":"Assistant"}]},
   "migrations":[{"tag":"v1","new_sqlite_classes":["Assistant"]}]
 }
