@@ -178,6 +178,8 @@ function installAnythingTools(registry, db) {
             const id = makeId();
             const title = "Website inspection: " + (evidence.title || new URL(evidence.url).hostname);
             await db.prepare("INSERT INTO analyses (id,project_id,title,content_json,confidence) VALUES (?,?,?,?,'observed')").bind(id, project_id, title, JSON.stringify(report)).run();
+            await db.prepare("INSERT INTO project_references (id,project_id,kind,title,source_url,notes) VALUES (?,?,'website',?,?,?)")
+              .bind(makeId(), project_id, title, evidence.url, "Inspected HTML evidence saved in analysis " + id).run();
             await db.prepare("INSERT INTO activity_events (id,project_id,event_type,summary) VALUES (?,?,'website.inspected',?)").bind(makeId(), project_id, "Inspected " + evidence.url).run();
             return { output: [{ type: "text", text: JSON.stringify({ saved: true, project: project.name, analysis_id: id, ...report }) }] };
           } catch (error) {
