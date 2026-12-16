@@ -105,7 +105,7 @@ export class Assistant extends DurableObject {
   }
 
   async agentStatus() {
-    return { busy: await this.harness.busy() };
+    return { busy: await this.harness.session().busy() };
   }
 }
 
