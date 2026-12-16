@@ -1,33 +1,41 @@
-# Initial architecture
+# Anything architecture
 
-## Hosting
+## Runtime
 
-Cloudflare is the selected hosting platform. GitHub repository `levilyf/anything` on `main` is the source of truth.
+Anything uses the Cloudflare Agents SDK's first-party Pi harness integration. Pi is not reimplemented and the Pi CLI is not installed in a Worker.
 
-## Proposed components
-
-- **Workers + Static Assets:** application shell and server-side API.
-- **D1:** project metadata, settings, job records, and structured analysis results.
-- **R2:** user-provided reference uploads and generated artifacts.
-- **Cloudflare Access:** protect the single-user workspace.
-- **Browser Rendering:** inspect permitted public web references and collect evidence.
-- **Workflows or Queues:** coordinate long-running inspection and build tasks.
-- **Isolated execution environment:** run generated previews and tests away from the main Worker.
+- Pi Durable + PiHarness: Pi's agent loop, transcript, tool execution, retries, and crash recovery.
+- SQLite-backed Durable Object: owner-scoped assistant instance; Pi session data is stored in the object's SQLite database.
+- Workers AI through Pi AI: model provider binding, subject to Workers AI free-tier quotas.
+- Worker + Static Assets: same-origin API and workspace UI.
+- D1: existing project, reference, analysis, artifact, and activity records.
+- GitHub main: source of truth.
 
 ## Request flow
 
-1. The browser UI submits a project task to the Worker API.
-2. The API validates the request and stores project/job metadata in D1.
-3. Uploaded files are stored in R2.
-4. Background work inspects references and produces evidence-backed structured results.
-5. The user reviews the blueprint before implementation proceeds.
-6. Generated code is previewed and tested in an isolated environment.
-7. Export or deployment requires an explicit user action.
+1. Browser loads the static workspace from the Worker.
+2. Project and reference operations use the existing D1 database.
+3. Agent prompts are routed to the owner-scoped Assistant Durable Object.
+4. PiHarness runs the Pi Durable harness, backed by the Durable Object's SQLite storage.
+5. Pi tools use narrowly scoped Anything capabilities and D1 queries.
+6. The Agents SDK Lifecycle integration recovers interrupted Pi work.
 
-## Constraints
+## Compatibility
 
-- Keep V1 single-user.
-- Avoid paid infrastructure until the need and expected cost are clear.
-- Do not run arbitrary generated code inside the main Worker.
-- Do not create Cloudflare resources or enable paid products until their requirements and costs are checked.
-- Keep secrets in Cloudflare secrets or other appropriate secret storage, never in Git.
+Cloudflare Workers cannot host the normal Pi CLI process or arbitrary stdio MCP subprocesses. This uses the supported Pi Durable + PiHarness integration, embedding Pi's agent harness directly in a Durable Object. REA's methodology and capabilities must be adapted into Worker-compatible Pi extensions/tools; the local stdio MCP server is not run inside the Worker.
+
+## Free-plan constraints
+
+- Uses SQLite-backed Durable Objects, supported on Workers Free.
+- Uses the existing D1 database.
+- Uses Workers AI binding; model availability and daily free quota are subject to Cloudflare's current limits.
+- No Containers, R2, paid plan, or external runtime is required for this foundation.
+- workers.dev remains disabled. Do not expose a public route until a simple private access method is agreed.
+
+## Security boundaries
+
+- Never commit API keys or secrets.
+- Do not run arbitrary generated code inside the application Worker or agent Durable Object.
+- Treat reference content and model output as untrusted.
+- Require explicit approval before destructive actions, exports, or deployments.
+- Distinguish observed evidence, inference, and unknowns.
