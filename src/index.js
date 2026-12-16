@@ -1,0 +1,158 @@
+import { DurableObject } from "cloudflare:workers";
+import { createModels } from "@earendil-works/pi-ai/models";
+import { createRegistry, Harness } from "@earendil-works/pi-durable";
+import { obj, str } from "@earendil-works/pi-schema";
+import { PiHarness } from "agents/harness/pi";
+import { Lifecycle } from "agents/lifecycle";
+import { createAI } from "agents/models/pi-ai";
+
+const json = (data, status = 200) => Response.json(data, {
+  status, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" }
+});
+const makeId = () => crypto.randomUUID();
+const clean = (value, max = 500) => String(value ?? "").trim().slice(0, max);
+
+function installAnythingTools(registry, db) {
+  const ProjectId = obj({ project_id: str() });
+  registry.install({
+    name: "anything_workspace",
+    sections: [{
+      key: "anything_identity", tag: false,
+      render: () => [
+        "You are the private Anything workspace agent.",
+        "Help investigate authorized digital references and turn findings into evidence-backed implementation plans.",
+        "Clearly distinguish observed facts, inferences, and unknowns. Never claim to have inspected a source unless a tool actually did so.",
+        "Do not claim perfect cloning. Ask before destructive actions, exports, or deployments."
+      ].join("\n")
+    }],
+    tools: [
+      {
+        name: "list_projects",
+        description: "List the user's existing Anything projects and their status.",
+        parameters: obj({}),
+        replay: "safe",
+        async execute() {
+          const result = await db.prepare("SELECT id,name,description,status,created_at,updated_at FROM projects ORDER BY updated_at DESC LIMIT 30").all();
+          return { output: [{ type: "text", text: JSON.stringify(result.results ?? []) }] };
+        }
+      },
+      {
+        name: "get_project_context",
+        description: "Read a project's details and saved references.",
+        parameters: ProjectId,
+        replay: "safe",
+        async execute({ project_id }) {
+          const project = await db.prepare("SELECT id,name,description,status FROM projects WHERE id=?").bind(project_id).first();
+          if (!project) return { output: [{ type: "text", text: "Project not found." }] };
+          const refs = await db.prepare("SELECT id,kind,title,source_url,notes FROM project_references WHERE project_id=? ORDER BY created_at DESC").bind(project_id).all();
+          return { output: [{ type: "text", text: JSON.stringify({ project, references: refs.results ?? [] }) }] };
+        }
+      }
+    ]
+  });
+}
+
+export class Assistant extends DurableObject {
+  ai = createAI({ binding: this.env.AI });
+  registry = createRegistry();
+  harness = new PiHarness({
+    harness: ({ storage, context, instrument }) => {
+      const models = createModels();
+      models.setProvider(this.ai.provider);
+      return Harness.open(storage, instrument({ models, registry: this.registry }), context);
+    },
+    defaults: { model: this.ai("@cf/deepseek-ai/deepseek-v4.1-flash-1017"), maxTurns: 8 }
+  });
+  lifecycle = Lifecycle.install(this).use(this.harness);
+
+  constructor(ctx, env) {
+    super(ctx, env);
+    installAnythingTools(this.registry, env.DB);
+  }
+  async ask(prompt) {
+    const text = clean(prompt, 12000);
+    if (!text) throw new Error("Prompt is required.");
+    const result = await this.harness.prompt(text);
+    return { text: result.text ?? "", status: result.status ?? "done" };
+  }
+  async agentStatus() { return { busy: await this.harness.busy() }; }
+}
+
+async function handleApi(request, env) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+
+  if (path === "/api/health" && request.method === "GET")
+    return json({ ok: true, app: "anything", version: "0.1.0", agent: "pi-durable" });
+
+  if (path === "/api/projects" && request.method === "GET") {
+    const result = await env.DB.prepare("SELECT id,name,description,status,created_at,updated_at FROM projects ORDER BY updated_at DESC LIMIT 100").all();
+    return json({ projects: result.results ?? [] });
+  }
+
+  if (path === "/api/projects" && request.method === "POST") {
+    const body = await request.json();
+    const name = clean(body.name, 100), description = clean(body.description, 1000);
+    if (!name) return json({ error: "Project name is required." }, 400);
+    const projectId = makeId();
+    await env.DB.prepare("INSERT INTO projects (id,name,description,status) VALUES (?,?,?,'draft')").bind(projectId,name,description).run();
+    await env.DB.prepare("INSERT INTO activity_events (id,project_id,event_type,summary) VALUES (?,?,'project.created',?)").bind(makeId(),projectId,"Created project "+name).run();
+    return json({ project: { id: projectId,name,description,status:"draft" } }, 201);
+  }
+
+  const projectMatch = path.match(/^\/api\/projects\/([0-9a-f-]+)$/i);
+  if (projectMatch && request.method === "GET") {
+    const projectId = projectMatch[1];
+    const project = await env.DB.prepare("SELECT id,name,description,status,created_at,updated_at FROM projects WHERE id=?").bind(projectId).first();
+    if (!project) return json({ error: "Project not found." }, 404);
+    const [references,analyses,activity] = await Promise.all([
+      env.DB.prepare("SELECT id,kind,title,source_url,notes,created_at FROM project_references WHERE project_id=? ORDER BY created_at DESC").bind(projectId).all(),
+      env.DB.prepare("SELECT id,title,content_json,confidence,created_at FROM analyses WHERE project_id=? ORDER BY created_at DESC").bind(projectId).all(),
+      env.DB.prepare("SELECT id,event_type,summary,created_at FROM activity_events WHERE project_id=? ORDER BY created_at DESC LIMIT 20").bind(projectId).all()
+    ]);
+    return json({ project,references:references.results??[],analyses:analyses.results??[],activity:activity.results??[] });
+  }
+
+  const refsMatch = path.match(/^\/api\/projects\/([0-9a-f-]+)\/references$/i);
+  if (refsMatch && request.method === "POST") {
+    const projectId = refsMatch[1], body = await request.json();
+    const allowed = ["website","screenshot","figma","repository","api_docs","recording","description","other"];
+    const kind = allowed.includes(body.kind) ? body.kind : "other";
+    const title = clean(body.title,160), sourceUrl = clean(body.source_url,2000), notes = clean(body.notes,5000);
+    if (!title) return json({ error: "Reference title is required." },400);
+    if (!await env.DB.prepare("SELECT id FROM projects WHERE id=?").bind(projectId).first()) return json({ error:"Project not found." },404);
+    const refId = makeId();
+    await env.DB.prepare("INSERT INTO project_references (id,project_id,kind,title,source_url,notes) VALUES (?,?,?,?,?,?)").bind(refId,projectId,kind,title,sourceUrl||null,notes).run();
+    await env.DB.prepare("UPDATE projects SET updated_at=datetime('now') WHERE id=?").bind(projectId).run();
+    await env.DB.prepare("INSERT INTO activity_events (id,project_id,event_type,summary) VALUES (?,?,'reference.added',?)").bind(makeId(),projectId,"Added reference "+title).run();
+    return json({ reference:{id:refId,project_id:projectId,kind,title,source_url:sourceUrl,notes} },201);
+  }
+
+  if (path === "/api/agent/prompt" && request.method === "POST") {
+    const body = await request.json(), prompt = clean(body.prompt,12000);
+    if (!prompt) return json({ error:"Message is required." },400);
+    try {
+      return json(await env.ASSISTANT.getByName("owner").ask(prompt));
+    } catch (error) {
+      console.error("Pi agent error",error);
+      return json({ error:"The agent could not complete this request.",detail:clean(error?.message,300) },502);
+    }
+  }
+
+  if (path === "/api/agent/status" && request.method === "GET")
+    return json(await env.ASSISTANT.getByName("owner").agentStatus());
+
+  return json({ error:"Not found." },404);
+}
+
+export default {
+  async fetch(request,env) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/")) {
+      if (!["GET","POST"].includes(request.method)) return json({error:"Method not allowed."},405);
+      try { return await handleApi(request,env); }
+      catch(error) { console.error("API error",error); return json({error:"Internal server error."},500); }
+    }
+    return env.ASSETS.fetch(request);
+  }
+};
