@@ -1,10 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
 import { createModels } from "@earendil-works/pi-ai/models";
+import { nvidiaProvider } from "@earendil-works/pi-ai/providers/nvidia";
 import { createRegistry, Harness } from "@earendil-works/pi-durable";
 import { obj, str } from "@earendil-works/pi-schema";
 import { PiHarness } from "agents/harness/pi";
 import { Lifecycle } from "agents/lifecycle";
-import { createAI } from "agents/models/pi-ai";
 
 const json = (data, status = 200) => Response.json(data, {
   status, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" }
@@ -53,20 +53,23 @@ function installAnythingTools(registry, db) {
 }
 
 export class Assistant extends DurableObject {
-  ai = createAI({ binding: this.env.AI });
-  registry = createRegistry();
-  harness = new PiHarness({
-    harness: ({ storage, context, instrument }) => {
-      const models = createModels();
-      models.setProvider(this.ai.provider);
-      return Harness.open(storage, instrument({ models, registry: this.registry }), context);
-    },
-    defaults: { model: this.ai("@cf/deepseek-ai/deepseek-v4.1-flash-1017"), maxTurns: 8 }
-  });
-  lifecycle = Lifecycle.install(this).use(this.harness);
+  registry;
+  harness;
+  lifecycle;
 
   constructor(ctx, env) {
     super(ctx, env);
+    this.registry = createRegistry();
+    const models = createModels();
+    models.setProvider(nvidiaProvider());
+    const model = models.getModel("nvidia", "nvidia/nemotron-3-ultra-550b-a55b");
+    if (!model) throw new Error("Nemotron 3 Ultra is not present in the registered NVIDIA model catalog.");
+    this.harness = new PiHarness({
+      harness: ({ storage, context, instrument }) =>
+        Harness.open(storage, instrument({ models, registry: this.registry }), context),
+      defaults: { model, maxTurns: 8 }
+    });
+    this.lifecycle = Lifecycle.install(this).use(this.harness);
     installAnythingTools(this.registry, env.DB);
   }
   async ask(prompt) {
