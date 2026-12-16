@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { createModels, createProvider } from "@earendil-works/pi-ai/models";
-import { envApiKeyAuth } from "@earendil-works/pi-ai/auth/helpers";
+import { createProvider, envApiKeyAuth } from "@earendil-works/pi-ai";
+import { createModels } from "@earendil-works/pi-ai/models";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { createRegistry, Harness } from "@earendil-works/pi-durable";
 import { obj, str } from "@earendil-works/pi-schema";
