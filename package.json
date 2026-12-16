@@ -1,12 +1,20 @@
 {
-  "name":"anything","private":true,"version":"0.1.0","type":"module",
-  "scripts":{"dev":"wrangler dev","deploy":"wrangler deploy"},
-  "dependencies":{
-    "agents":"0.35.0",
-    "@earendil-works/pi-ai":"1.8.0",
-    "@earendil-works/pi-durable":"1.8.0",
-    "@earendil-works/pi-schema":"1.8.0",
-    "@earendil-works/chord":"latest"
+  "name": "anything",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
   },
-  "devDependencies":{"wrangler":"^4.50.0"}
+  "dependencies": {
+    "agents": "0.35.1",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-durable": "1.8.0",
+    "@earendil-works/pi-schema": "1.8.0",
+    "@earendil-works/chord": "1.8.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.50.0"
+  }
 }
