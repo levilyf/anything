@@ -131,7 +131,7 @@ async function handleApi(request, env) {
     return json({ project: { id: projectId,name,description,status:"draft" } }, 201);
   }
 
-  const projectMatch = path.match(/^\\/api\\/projects\\/([0-9a-f-]+)$/i);
+  const projectMatch = path.match(new RegExp("^/api/projects/([0-9a-f-]+)$", "i"));
   if (projectMatch && request.method === "GET") {
     const projectId = projectMatch[1];
     const project = await env.DB.prepare("SELECT id,name,description,status,created_at,updated_at FROM projects WHERE id=?").bind(projectId).first();
@@ -144,7 +144,7 @@ async function handleApi(request, env) {
     return json({ project,references:references.results??[],analyses:analyses.results??[],activity:activity.results??[] });
   }
 
-  const refsMatch = path.match(/^\\/api\\/projects\\/([0-9a-f-]+)\\/references$/i);
+  const refsMatch = path.match(new RegExp("^/api/projects/([0-9a-f-]+)/references$", "i"));
   if (refsMatch && request.method === "POST") {
     const projectId = refsMatch[1], body = await request.json();
     const allowed = ["website","screenshot","figma","repository","api_docs","recording","description","other"];
