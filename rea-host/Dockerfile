@@ -7,7 +7,7 @@ WORKDIR /app
 RUN apt-get update \
   && apt-get install -y --no-install-recommends procps ca-certificates \
   && rm -rf /var/lib/apt/lists/* \
-  && npm install --global rea-agents@7.1.0
+  && npm install --global --allow-scripts=frida rea-agents@7.1.0
 
 COPY server.mjs ./server.mjs
 
