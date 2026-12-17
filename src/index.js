@@ -33,10 +33,10 @@ function safePublicUrl(input) {
   try { url = new URL(input); } catch { throw new Error("Enter a valid public website URL."); }
   if (!["http:", "https:"].includes(url.protocol)) throw new Error("Only HTTP and HTTPS websites can be inspected.");
   if (url.username || url.password) throw new Error("URLs containing credentials are not allowed.");
-  const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, "");
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
-      /^(127\\.|10\\.|192\\.168\\.|169\\.254\\.|0\\.)/.test(host) ||
-      /^172\\.(1[6-9]|2[0-9]|3[01])\\./.test(host) || host === "::1" || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80:")) {
+      /^(127\.|10\.|192\.168\.|169\.254\.|0\.)/.test(host) ||
+      /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host) || host === "::1" || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80:")) {
     throw new Error("Private and local network addresses cannot be inspected.");
   }
   return url;
@@ -59,43 +59,43 @@ async function inspectPublicWebsite(input) {
   if (!response) throw new Error("The website did not respond.");
   const contentType = response.headers.get("content-type") || "";
   if (!response.ok) throw new Error("Website returned HTTP " + response.status + ".");
-  if (!/text\\/(html|xhtml)/i.test(contentType)) throw new Error("The URL did not return an HTML page (content type: " + contentType + ").");
+  if (!/text\/(html|xhtml)/i.test(contentType)) throw new Error("The URL did not return an HTML page (content type: " + contentType + ").");
   const raw = (await response.text()).slice(0, 1200000);
-  const title = (raw.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || "").replace(/<[^>]+>/g," ").replace(/\\s+/g," ").trim();
-  const meta = [...raw.matchAll(/<meta\\b([^>]+)>/gi)].slice(0,100).map(m => {
+  const title = (raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] || "").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim();
+  const meta = [...raw.matchAll(/<meta\b([^>]+)>/gi)].slice(0,100).map(m => {
     const a = m[1], name = (a.match(/(?:name|property)=["']([^"']+)/i)?.[1] || "").toLowerCase();
     const content = a.match(/content=["']([^"']*)/i)?.[1] || "";
     return name && content ? {name,content:content.slice(0,300)} : null;
   }).filter(Boolean);
-  const headings = [...raw.matchAll(/<h([1-6])\\b[^>]*>([\\s\\S]*?)<\\/h\\1>/gi)].slice(0,80).map(m => ({
-    level:Number(m[1]), text:m[2].replace(/<[^>]+>/g," ").replace(/\\s+/g," ").trim().slice(0,220)
+  const headings = [...raw.matchAll(/<h([1-6])\b[^>]*>([\s\S]*?)<\/h\1>/gi)].slice(0,80).map(m => ({
+    level:Number(m[1]), text:m[2].replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim().slice(0,220)
   })).filter(x=>x.text);
-  const links = [...raw.matchAll(/<a\\b([^>]*?)href=["']([^"'#]+)["']([^>]*)>([\\s\\S]*?)<\\/a>/gi)].slice(0,160).map(m => {
+  const links = [...raw.matchAll(/<a\b([^>]*?)href=["']([^"'#]+)["']([^>]*)>([\s\S]*?)<\/a>/gi)].slice(0,160).map(m => {
     let href; try { href = new URL(m[2],url).toString(); } catch { return null; }
-    return {text:m[4].replace(/<[^>]+>/g," ").replace(/\\s+/g," ").trim().slice(0,120),url:href};
+    return {text:m[4].replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim().slice(0,120),url:href};
   }).filter(Boolean);
-  const scripts = [...raw.matchAll(/<script\\b([^>]*)>/gi)].slice(0,80).map(m => m[1].match(/src=["']([^"']+)/i)?.[1]).filter(Boolean).map(src => { try { return new URL(src,url).toString(); } catch { return null; } }).filter(Boolean);
-  const stylesheets = [...raw.matchAll(/<link\\b([^>]*?)>/gi)].filter(m=>/rel=["']stylesheet["']/i.test(m[1])).slice(0,40).map(m=>m[1].match(/href=["']([^"']+)/i)?.[1]).filter(Boolean).map(href=>{try{return new URL(href,url).toString()}catch{return null}}).filter(Boolean);
-  const images = [...raw.matchAll(/<img\\b([^>]+)>/gi)].slice(0,80).map(m => {
+  const scripts = [...raw.matchAll(/<script\b([^>]*)>/gi)].slice(0,80).map(m => m[1].match(/src=["']([^"']+)/i)?.[1]).filter(Boolean).map(src => { try { return new URL(src,url).toString(); } catch { return null; } }).filter(Boolean);
+  const stylesheets = [...raw.matchAll(/<link\b([^>]*?)>/gi)].filter(m=>/rel=["']stylesheet["']/i.test(m[1])).slice(0,40).map(m=>m[1].match(/href=["']([^"']+)/i)?.[1]).filter(Boolean).map(href=>{try{return new URL(href,url).toString()}catch{return null}}).filter(Boolean);
+  const images = [...raw.matchAll(/<img\b([^>]+)>/gi)].slice(0,80).map(m => {
     const src=m[1].match(/src=["']([^"']+)/i)?.[1]; if(!src)return null;
     let absolute; try{absolute=new URL(src,url).toString()}catch{return null}
     return {src:absolute,alt:(m[1].match(/alt=["']([^"']*)/i)?.[1]||"").slice(0,180)};
   }).filter(Boolean);
-  const forms = [...raw.matchAll(/<form\\b([^>]*)>/gi)].slice(0,30).map(m=>({
+  const forms = [...raw.matchAll(/<form\b([^>]*)>/gi)].slice(0,30).map(m=>({
     action:m[1].match(/action=["']([^"']*)/i)?.[1]||"",
     method:(m[1].match(/method=["']([^"']*)/i)?.[1]||"get").toLowerCase()
   }));
   const frameworkSignals = [];
   const haystack = raw.slice(0,1200000);
   for (const [label,pattern] of [
-    ["Next.js",/__NEXT_DATA__|_next\\/static|next\\/dist/i],
-    ["Nuxt",/__NUXT__|_nuxt\\//i],["React",/react(?:-dom)?(?:\\.production)?\\.min\\.js|data-reactroot/i],
-    ["Vue",/vue(?:\\.runtime)?(?:\\.global)?(?:\\.prod)?\\.js|data-v-[a-f0-9]+/i],
-    ["Angular",/ng-version=|angular(?:\\.min)?\\.js/i],["Svelte",/svelte(?:-internal)?/i],
-    ["WordPress",/wp-content\\/|wp-includes\\//i],["Shopify",/cdn\\.shopify\\.com|Shopify\\.theme/i],
-    ["Webflow",/webflow\\.js|data-wf-page/i],["Vite",/@vite\\/client|vite\\/modulepreload/i]
+    ["Next.js",/__NEXT_DATA__|_next\/static|next\/dist/i],
+    ["Nuxt",/__NUXT__|_nuxt\//i],["React",/react(?:-dom)?(?:\.production)?\.min\.js|data-reactroot/i],
+    ["Vue",/vue(?:\.runtime)?(?:\.global)?(?:\.prod)?\.js|data-v-[a-f0-9]+/i],
+    ["Angular",/ng-version=|angular(?:\.min)?\.js/i],["Svelte",/svelte(?:-internal)?/i],
+    ["WordPress",/wp-content\/|wp-includes\//i],["Shopify",/cdn\.shopify\.com|Shopify\.theme/i],
+    ["Webflow",/webflow\.js|data-wf-page/i],["Vite",/@vite\/client|vite\/modulepreload/i]
   ]) if(pattern.test(haystack)) frameworkSignals.push(label);
-  const visibleText = raw.replace(/<(script|style|noscript|svg)\\b[\\s\\S]*?<\\/\\1>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/\\s+/g," ").trim().slice(0,5000);
+  const visibleText = raw.replace(/<(script|style|noscript|svg)\b[\s\S]*?<\/\1>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/\s+/g," ").trim().slice(0,5000);
   return {
     inspected_url:url.toString(), http_status:response.status, content_type:contentType,
     fetched_at:new Date().toISOString(), inspection_mode:"static HTTP/HTML inspection; JavaScript was not executed and no browser screenshot was captured",
