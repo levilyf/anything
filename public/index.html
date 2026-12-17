@@ -477,17 +477,7 @@ function processPiEvent(event, state) {
         state.answer += change.delta || "";
         renderMarkdown(state.message, state.answer);
       } else if (change.type === "thinking_delta") {
-        state.thinkingText += change.delta || "";
-        if (!state.thinking) {
-          state.thinking = document.createElement("details");
-          state.thinking.className = "thinking-card";
-          const summary = document.createElement("summary"); summary.textContent = "Thinking";
-          state.thinking.append(summary);
-          state.thinkingContent = document.createElement("div");
-          state.thinking.append(state.thinkingContent);
-          $("log").append(state.thinking);
-        }
-        state.thinkingContent.textContent = state.thinkingText;
+        if (state.status?.isConnected) state.status.textContent = "Thinking…";
       } else if (change.type === "toolcall_start") {
         const block = change.block || {};
         const id = block.id || block.toolCallId || "tool-" + state.tools.size;
@@ -542,7 +532,7 @@ async function runAgent(prompt, includeProject = true) {
     : prompt;
   const message = addLine("", "agent");
   const status = addLine("Connecting to Pi…", "stream-status");
-  const state = { answer: "", thinkingText: "", thinking: null, thinkingContent: null, message, tools: new Map() };
+  const state = { answer: "", message, status, tools: new Map() };
   try {
     const response = await fetch("/api/agent/stream", {
       method: "POST",
