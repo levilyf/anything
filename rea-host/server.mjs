@@ -48,7 +48,7 @@ async function readMcpResponse(response) {
   if (!response.ok) throw new Error(`HTTP ${response.status}: ${body.slice(0,400)}`);
   if (!body) return null;
   if ((response.headers.get("content-type") || "").includes("text/event-stream")) {
-    const data = body.split(/\\r?\\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trim()).filter(Boolean);
+    const data = body.split(/\r?\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trim()).filter(Boolean);
     for (let i = data.length - 1; i >= 0; i--) {
       try { return JSON.parse(data[i]); } catch {}
     }
