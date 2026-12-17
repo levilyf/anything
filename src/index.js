@@ -328,6 +328,48 @@ export class Assistant extends DurableObject {
   async agentStatus() {
     return { busy: await this.harness.session().busy() };
   }
+
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname !== "/stream" || request.method !== "POST")
+      return new Response("Not found", { status: 404 });
+    const body = await request.json();
+    const prompt = clean(body.prompt, 12000);
+    if (!prompt) return json({ error: "Message is required." }, 400);
+    const encoder = new TextEncoder();
+    const session = this.harness.session();
+    const responseStream = new ReadableStream({
+      start: async (controller) => {
+        let eventStream;
+        const send = (payload) => {
+          try { controller.enqueue(encoder.encode("data: " + JSON.stringify(payload) + "\\n\\n")); }
+          catch {}
+        };
+        try {
+          eventStream = await session.events();
+          send({ type: "snapshot", snapshot: eventStream.snapshot });
+          eventStream.start((events) => send({ type: "events", events }));
+          const result = await this.harness.prompt(prompt);
+          await eventStream.stop();
+          send({ type: "done", result: { text: result.text ?? "", status: result.status ?? "done" } });
+        } catch (error) {
+          try { await eventStream?.stop(); } catch {}
+          send({ type: "error", error: clean(error?.message || "Agent stream failed.", 500) });
+        } finally {
+          try { controller.close(); } catch {}
+        }
+      },
+      cancel: async () => {}
+    });
+    return new Response(responseStream, {
+      headers: {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-cache, no-transform",
+        "connection": "keep-alive",
+        "x-accel-buffering": "no"
+      }
+    });
+  }
 }
 
 async function handleApi(request, env) {
@@ -378,6 +420,11 @@ async function handleApi(request, env) {
     await env.DB.prepare("UPDATE projects SET updated_at=datetime('now') WHERE id=?").bind(projectId).run();
     await env.DB.prepare("INSERT INTO activity_events (id,project_id,event_type,summary) VALUES (?,?,'reference.added',?)").bind(makeId(),projectId,"Added reference "+title).run();
     return json({ reference:{id:refId,project_id:projectId,kind,title,source_url:sourceUrl,notes} },201);
+  }
+
+  if (path === "/api/agent/stream" && request.method === "POST") {
+    const stub = env.ASSISTANT.getByName("owner");
+    return stub.fetch(new Request("https://assistant/stream", request));
   }
 
   if (path === "/api/agent/prompt" && request.method === "POST") {
