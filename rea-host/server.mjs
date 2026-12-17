@@ -1,4 +1,5 @@
 import http from "node:http";
+import net from "node:net";
 import { spawn } from "node:child_process";
 import { timingSafeEqual } from "node:crypto";
 
@@ -13,25 +14,47 @@ if (!token || token.length < 32) {
 
 let ready = false;
 let childExited = false;
+let shuttingDown = false;
+let probing = false;
 let stderrBuffer = "";
 
 const rea = spawn("rea", [
   "mcp", "--http", "--host", "127.0.0.1", "--port", String(reaPort)
 ], {
   env: { ...process.env, MCP_HOST: "127.0.0.1", MCP_PORT: String(reaPort) },
-  stdio: ["ignore", "ignore", "pipe"]
+  stdio: ["ignore", "pipe", "pipe"]
 });
 
-rea.stderr.setEncoding("utf8");
-rea.stderr.on("data", (chunk) => {
-  stderrBuffer += chunk;
-  const lines = stderrBuffer.split(/\r?\n/);
-  stderrBuffer = lines.pop() ?? "";
-  for (const line of lines) {
-    if (line.includes("MCP transport listening")) ready = true;
+console.log("Starting official rea-agents@7.1.0 MCP runtime.");
+
+function logReaOutput(stream, chunk) {
+  const value = String(chunk);
+  if (value.includes("MCP transport listening")) ready = true;
+  for (const line of value.split(/\r?\n/).filter(Boolean)) {
     console.error("[REA]", line);
   }
-});
+}
+
+rea.stdout.setEncoding("utf8");
+rea.stderr.setEncoding("utf8");
+rea.stdout.on("data", (chunk) => logReaOutput("stdout", chunk));
+rea.stderr.on("data", (chunk) => logReaOutput("stderr", chunk));
+
+const probeTimer = setInterval(() => {
+  if (ready || childExited || probing) return;
+  probing = true;
+  const socket = net.createConnection({ host: "127.0.0.1", port: reaPort });
+  socket.setTimeout(1000);
+  socket.once("connect", () => {
+    ready = true;
+    probing = false;
+    console.log("Official REA MCP listener is ready.");
+    socket.end();
+  });
+  socket.once("error", () => { probing = false; });
+  socket.once("timeout", () => { socket.destroy(); probing = false; });
+}, 500);
+probeTimer.unref();
 
 rea.on("error", (error) => {
   console.error("Could not start official REA runtime:", error);
@@ -40,11 +63,10 @@ rea.on("error", (error) => {
 rea.on("exit", (code, signal) => {
   childExited = true;
   ready = false;
+  clearInterval(probeTimer);
   console.error("REA runtime exited", { code, signal });
   if (!shuttingDown) process.exit(1);
 });
-
-let shuttingDown = false;
 
 function authorized(header) {
   if (typeof header !== "string" || !header.startsWith("Bearer ")) return false;
@@ -125,6 +147,7 @@ function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
   ready = false;
+  clearInterval(probeTimer);
   server.close();
   rea.kill("SIGTERM");
   const force = setTimeout(() => rea.kill("SIGKILL"), 8000);
