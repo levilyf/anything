@@ -17,6 +17,9 @@ let childExited = false;
 let shuttingDown = false;
 let probing = false;
 let stderrBuffer = "";
+let selfTestStarted = false;
+let mcpVerified = false;
+let toolCount = 0;
 
 const rea = spawn("rea", [
   "mcp", "--http", "--host", "127.0.0.1", "--port", String(reaPort)
@@ -40,6 +43,84 @@ rea.stderr.setEncoding("utf8");
 rea.stdout.on("data", (chunk) => logReaOutput("stdout", chunk));
 rea.stderr.on("data", (chunk) => logReaOutput("stderr", chunk));
 
+async function readMcpResponse(response) {
+  const body = await response.text();
+  if (!response.ok) throw new Error(`HTTP ${response.status}: ${body.slice(0,400)}`);
+  if (!body) return null;
+  if ((response.headers.get("content-type") || "").includes("text/event-stream")) {
+    const data = body.split(/\\r?\\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trim()).filter(Boolean);
+    for (let i = data.length - 1; i >= 0; i--) {
+      try { return JSON.parse(data[i]); } catch {}
+    }
+    throw new Error("Unparseable MCP event stream");
+  }
+  return JSON.parse(body);
+}
+
+async function runMcpSelfTest() {
+  if (selfTestStarted) return;
+  selfTestStarted = true;
+  let sessionId;
+  try {
+    const initResponse = await fetch(`http://127.0.0.1:${reaPort}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "accept": "application/json, text/event-stream" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: {
+          protocolVersion: "2025-03-26",
+          capabilities: {},
+          clientInfo: { name: "anything-rea-host-selftest", version: "1.0.0" }
+        }
+      })
+    });
+    sessionId = initResponse.headers.get("mcp-session-id");
+    const init = await readMcpResponse(initResponse);
+    if (init?.error) throw new Error(init.error.message || "MCP initialize failed");
+    if (!sessionId) throw new Error("MCP initialize did not return a session ID");
+
+    await fetch(`http://127.0.0.1:${reaPort}/mcp`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-session-id": sessionId
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })
+    });
+
+    const toolsResponse = await fetch(`http://127.0.0.1:${reaPort}/mcp`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "accept": "application/json, text/event-stream",
+        "mcp-session-id": sessionId
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} })
+    });
+    const listed = await readMcpResponse(toolsResponse);
+    if (listed?.error) throw new Error(listed.error.message || "MCP tools/list failed");
+    const tools = listed?.result?.tools ?? [];
+    toolCount = tools.length;
+    mcpVerified = tools.length > 0;
+    console.log(`REA MCP self-test ${mcpVerified ? "PASSED" : "FAILED"}: ${toolCount} tools exposed.`);
+    if (tools.length) console.log("REA tool sample:", tools.slice(0, 12).map(tool => tool.name).join(", "));
+  } catch (error) {
+    console.error("REA MCP self-test failed:", error.message);
+  } finally {
+    if (sessionId) {
+      try {
+        await fetch(`http://127.0.0.1:${reaPort}/mcp`, {
+          method: "DELETE",
+          headers: { "mcp-session-id": sessionId }
+        });
+      } catch {}
+    }
+  }
+}
+
 const probeTimer = setInterval(() => {
   if (ready || childExited || probing) return;
   probing = true;
@@ -50,6 +131,7 @@ const probeTimer = setInterval(() => {
     probing = false;
     console.log("Official REA MCP listener is ready.");
     socket.end();
+    void runMcpSelfTest();
   });
   socket.once("error", () => { probing = false; });
   socket.once("timeout", () => { socket.destroy(); probing = false; });
@@ -79,7 +161,7 @@ const server = http.createServer((req, res) => {
   if (req.method === "GET" && req.url === "/healthz") {
     const healthy = ready && !childExited;
     res.writeHead(healthy ? 200 : 503, { "content-type": "application/json", "cache-control": "no-store" });
-    res.end(JSON.stringify({ ok: healthy, engine: "rea-agents@7.1.0" }));
+    res.end(JSON.stringify({ ok: healthy, engine: "rea-agents@7.1.0", mcpVerified, toolCount }));
     return;
   }
 
