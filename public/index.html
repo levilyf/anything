@@ -1,27 +1,302 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f6f2"><title>Anything — Workspace</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#fafafa">
+<title>Anything</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap">
 <style>
-:root{color-scheme:light;--bg:#f7f6f2;--surface:#fff;--ink:#25251f;--muted:#85857d;--line:#e9e7df;--accent:#7568d8;--soft:#f0eeff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,ui-sans-serif,system-ui,sans-serif}button,input,textarea{font:inherit}button{cursor:pointer}.layout{min-height:100vh;display:grid;grid-template-columns:232px minmax(0,1fr)}aside{background:#fbfaf7;border-right:1px solid var(--line);padding:22px 15px;display:flex;flex-direction:column}.brand{display:flex;align-items:center;gap:10px;font-weight:760;font-size:18px;letter-spacing:-.7px;padding:3px 10px 32px}.mark{width:29px;height:29px;background:#292820;color:white;border-radius:10px;display:grid;place-items:center}.navlabel{font-size:10px;color:#a1a097;font-weight:750;letter-spacing:1.2px;padding:0 10px 9px}.nav{width:100%;border:0;background:transparent;color:#77776f;text-align:left;padding:10px 11px;border-radius:9px;margin:2px 0}.nav.active{background:var(--soft);color:#574bb9;font-weight:650}.sidebottom{margin-top:auto;padding:12px 10px;color:#a1a097;font-size:11px}.main{min-width:0;padding:36px clamp(18px,4vw,54px);max-width:1500px;width:100%;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:27px;gap:12px}.eyebrow{font-size:10px;color:var(--accent);font-weight:750;letter-spacing:1.3px}.h1{font-size:29px;letter-spacing:-1.1px;margin:5px 0}.sub{color:var(--muted);margin:0}.status{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 11px;color:#73736b;font-size:11px}.hero{padding:24px 27px;border-radius:15px;background:linear-gradient(112deg,#292831,#45405b);color:white;margin-bottom:23px}.hero h2{font-size:19px;margin:0 0 5px}.hero p{color:#cfccd9;margin:0;max-width:600px;font-size:13px}.section{display:flex;justify-content:space-between;align-items:center;margin:23px 0 11px}.section h3{font-size:13px;margin:0}.muted{color:var(--muted);font-size:11px}.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.card{background:white;border:1px solid var(--line);border-radius:12px;padding:16px}.ico{width:31px;height:31px;background:var(--soft);color:#685bd0;border-radius:9px;display:grid;place-items:center;margin-bottom:12px}.card b{display:block;font-size:13px;margin-bottom:3px}.card span{color:var(--muted);font-size:11px}.workarea{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}.panel{background:white;border:1px solid var(--line);border-radius:13px;overflow:hidden}.panelhead{padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.panelhead b{font-size:12px}.projectlist{padding:8px}.project{padding:12px;border-radius:9px;cursor:pointer}.project:hover{background:#faf9f6}.project strong{display:block;font-size:12px}.project small{color:var(--muted);font-size:11px}.empty{text-align:center;padding:27px 16px;color:var(--muted);font-size:12px}.empty strong{display:block;color:var(--ink);font-size:13px;margin-bottom:4px}.btn{border:0;border-radius:8px;background:#292820;color:white;padding:9px 13px;font-size:11px;font-weight:650}.btn.secondary{background:white;color:#4f4e48;border:1px solid var(--line)}.btn:disabled{opacity:.5;cursor:default}.chat{display:flex;flex-direction:column;height:430px}.messages{padding:14px;overflow:auto;flex:1;display:flex;flex-direction:column;gap:10px}.bubble{max-width:94%;padding:10px 12px;border-radius:10px;font-size:12px;white-space:pre-wrap}.bubble.user{align-self:flex-end;background:#efedff;color:#40378d}.bubble.assistant{align-self:flex-start;background:#f6f5f1;color:#36362f}.chatform{border-top:1px solid var(--line);padding:10px;display:flex;gap:7px}.chatform textarea{resize:none;min-height:38px;max-height:100px;flex:1;border:1px solid var(--line);border-radius:8px;padding:9px;outline:none;font-size:12px}.chatform textarea:focus,.field:focus{border-color:#aaa1ef}.chatnote{padding:0 12px 10px;color:#a09f96;font-size:10px}.modal{position:fixed;inset:0;background:#2222;display:none;place-items:center;padding:18px}.modal.open{display:grid}.dialog{width:min(430px,100%);background:white;border:1px solid var(--line);border-radius:14px;padding:20px;box-shadow:0 20px 70px #2222}.dialog h3{margin:0 0 13px;font-size:16px}.field{display:block;width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;margin:8px 0 12px;outline:none;font-size:12px}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#292820;color:white;border-radius:9px;padding:10px 14px;font-size:12px;display:none}.toast.show{display:block}@media(max-width:900px){.workarea{grid-template-columns:1fr}.chat{height:350px}}@media(max-width:650px){.layout{grid-template-columns:1fr}aside{display:none}.main{padding:24px 15px}.h1{font-size:25px}.cards{grid-template-columns:1fr}.status{display:none}.hero{padding:20px}}
-</style></head><body>
-<div class="layout"><aside><div class="brand"><div class="mark">✳</div>anything</div><div class="navlabel">WORKSPACE</div><button class="nav active">◫ &nbsp; Overview</button><button class="nav" id="projectsNav">▤ &nbsp; Projects</button><div class="sidebottom">Private workspace · v0.1<br>Powered by Pi</div></aside>
-<main class="main"><div class="top"><div><div class="eyebrow">YOUR WORKSPACE</div><h1 class="h1">Make sense of anything.</h1><p class="sub">Turn references into clear blueprints and working products.</p></div><div class="status">✳ &nbsp; Private-first workspace</div></div>
-<section class="hero"><h2>Start with what you want to understand.</h2><p>Bring a website, screenshot, repository, design, or rough idea. Anything helps you investigate it, map how it works, and plan what to build.</p></section>
-<div class="section"><h3>Workspace</h3><span class="muted">Your private projects</span></div>
-<div class="cards"><div class="card"><div class="ico">⌕</div><b>Investigate</b><span>Collect references and understand what you're looking at.</span></div><div class="card"><div class="ico">▧</div><b>Blueprint</b><span>Separate observed details, assumptions, and unknowns.</span></div><div class="card"><div class="ico">✳</div><b>Build & test</b><span>Turn a blueprint into a working, testable product.</span></div></div>
-<div class="workarea"><section class="panel"><div class="panelhead"><b>Projects</b><button class="btn" id="newProject">+ New project</button></div><div id="projectList" class="projectlist"><div class="empty">Loading projects…</div></div></section>
-<section class="panel"><div class="panelhead"><b>Ask Anything</b><span class="muted">Pi agent</span></div><div class="chat"><div class="messages" id="messages"><div class="bubble assistant">I'm your Anything agent, powered by Pi. I can help plan investigations, reason about your projects, and turn findings into implementation steps.</div></div><form class="chatform" id="chatForm"><textarea id="prompt" placeholder="What are we working on?" rows="1"></textarea><button class="btn" id="sendBtn">Send</button></form></div><div class="chatnote">Powered by NVIDIA NIM · Nemotron 3 Ultra</div></section></div></main></div>
-<div class="modal" id="modal"><form class="dialog" id="projectForm"><h3>Create a project</h3><label class="muted">Project name</label><input class="field" id="projectName" maxlength="100" placeholder="e.g. My new website" required><label class="muted">What are you trying to build?</label><textarea class="field" id="projectDescription" rows="3" maxlength="1000" placeholder="A short description (optional)"></textarea><div class="actions"><button type="button" class="btn secondary" id="cancel">Cancel</button><button class="btn">Create project</button></div></form></div><div class="toast" id="toast"></div>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#fafafa;color:#171717;font:14px Geist,system-ui,sans-serif}
+a{color:inherit;text-decoration:none}
+button{font:inherit}
+.btn{min-height:44px;padding:0 16px;border:1px solid #e5e5e5;border-radius:8px;background:#fff;color:inherit;font:500 13px Geist,sans-serif;cursor:pointer}
+.dark,.btn.on{background:#111;color:#fff;border-color:#111}
+.btn:disabled{opacity:.55;cursor:wait}
+.home{display:flex;flex-wrap:wrap;min-height:100vh}
+.side{flex:1 0 220px;max-width:100%;padding:16px;border-right:1px solid #e5e5e5;display:flex;flex-direction:column;gap:12px}
+.start{flex:999 1 320px;min-width:0;padding:96px max(24px,calc((100% - 720px)/2)) 24px}
+h1{font-size:32px;text-align:center;letter-spacing:-.02em}
+h2{font-size:15px;margin-top:56px}
+.prompt{display:flex;gap:8px;align-items:flex-end;padding:8px;background:#fff;border:1px solid #e5e5e5;border-radius:12px}
+textarea{flex:1;min-width:0;border:0;resize:vertical;font:15px Geist,sans-serif;padding:6px;max-height:220px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+.grid button{min-height:110px;height:auto;text-align:left;padding:14px;overflow-wrap:anywhere}
+.builder{display:flex;flex-direction:column;height:100vh;height:100dvh}
+header{display:flex;gap:16px;padding:16px;align-items:center;border-bottom:1px solid #e5e5e5}
+.panes{flex:1;display:flex;flex-wrap:wrap;min-height:0;overflow:auto}
+aside{flex:1 1 320px;display:flex;flex-direction:column;gap:12px;padding:12px;min-height:360px}
+#log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:12px;line-height:1.5}
+#log .me{align-self:flex-end;background:#ededed;border-radius:12px;padding:10px 14px;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere}
+#log .agent{align-self:flex-start;max-width:95%;white-space:pre-wrap;overflow-wrap:anywhere}
+#log .statusline{color:#737373;font-size:12px}
+.view{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;margin:0 12px 12px;background:#fff;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden;min-height:480px}
+.tabs{display:flex;gap:4px;padding:6px;border-bottom:1px solid #e5e5e5;flex-wrap:wrap}
+iframe,pre{flex:1;border:0;margin:0;padding:16px;width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,monospace}
+.switch{display:none}
+.small{font-size:12px;color:#737373}
+.empty{color:#737373;padding:12px;font-size:13px}
+.project-name{font-weight:600}
+.start>*,#builder:not([hidden])>*{animation:rise .5s cubic-bezier(.2,.8,.2,1) both}
+.start>:nth-child(2){animation-delay:.07s}.start>:nth-child(3){animation-delay:.14s}.start>:nth-child(4){animation-delay:.21s}
+.btn{transition:transform .15s,box-shadow .2s,background .2s,color .2s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 6px 16px #0000001a}
+.btn:active{transform:scale(.96);box-shadow:none}
+.prompt{transition:box-shadow .25s,border-color .25s}
+.prompt:focus-within{border-color:#111;box-shadow:0 8px 30px #0000001f}
+textarea{outline:0;background:transparent}
+button:focus-visible,a:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.shake{animation:shake .3s}@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#log>div{animation:rise .35s both}
+.busy{color:#666}
+[data-panel]:not([hidden]){animation:rise .3s both}
+iframe.loading{background:linear-gradient(90deg,#f4f4f4 25%,#e8e8e8 50%,#f4f4f4 75%) 0/200% 100%;animation:shimmer 1.2s linear infinite}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@keyframes shimmer{to{background-position:-200% 0}}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media(max-width:700px){
+.side{flex:1 1 100%;flex-direction:row;align-items:center;justify-content:space-between;border-right:0;border-bottom:1px solid #e5e5e5;padding:10px 16px}
+.side a{display:none}
+.home{align-content:flex-start}
+.start{padding:32px 16px}
+h1{font-size:26px}
+textarea{font-size:16px}
+.builder{height:100vh;height:100dvh}
+header{padding:8px 16px;align-items:center}
+.switch{display:flex;gap:4px;margin-left:auto}
+.panes{flex-wrap:nowrap;overflow:hidden}
+.panes>*{flex:1 1 100%;min-height:0}
+.view{margin:0 8px 8px}
+.panes:not(.show-view) .view,.panes.show-view aside{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="home" class="home">
+  <nav class="side">
+    <strong>anything</strong>
+    <button class="btn" id="new">New project</button>
+    <a href="#" id="homeLink">Home</a>
+  </nav>
+  <main class="start">
+    <h1>What do you want to reverse engineer?</h1>
+    <div class="prompt">
+      <textarea id="ref" rows="3" aria-label="Reference" placeholder="Paste a URL or describe a reference…"></textarea>
+      <button class="btn dark" id="go" aria-label="Start">↑</button>
+    </div>
+    <h2>Recent projects</h2>
+    <div class="grid" id="projects"><div class="empty">Loading projects…</div></div>
+  </main>
+</div>
+<div id="builder" class="builder" hidden>
+  <header><a href="#" id="back">← anything</a><span id="name" class="project-name"></span><div class="switch"><button class="btn on" data-view="chat">Chat</button><button class="btn" data-view="view">Preview</button></div></header>
+  <div class="panes">
+    <aside>
+      <div id="log" aria-live="polite"></div>
+      <div class="prompt">
+        <textarea id="msg" rows="2" aria-label="Message" placeholder="Ask for a change…"></textarea>
+        <button class="btn dark" id="send" aria-label="Send">↑</button>
+      </div>
+    </aside>
+    <main class="view">
+      <div class="tabs">
+        <button class="btn on" data-tab="preview">Preview</button>
+        <button class="btn" data-tab="blueprint">Blueprint</button>
+        <button class="btn" data-tab="code">Code</button>
+      </div>
+      <iframe id="preview" data-panel="preview" sandbox title="Preview" srcdoc="<body style='font:14px system-ui;color:#777;padding:24px'>Your generated preview will appear here when a build workflow is connected.</body>"></iframe>
+      <pre data-panel="blueprint" hidden>No blueprint has been saved for this project yet.</pre>
+      <pre data-panel="code" hidden>No generated code has been saved for this project yet.</pre>
+    </main>
+  </div>
+</div>
 <script>
-const $=s=>document.querySelector(s);let projects=[];
-function toast(message){const el=$("#toast");el.textContent=message;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600)}
-async function api(path,options={}){const response=await fetch(path,{...options,headers:{"content-type":"application/json",...(options.headers||{})}});const data=await response.json();if(!response.ok)throw new Error(data.error||"Request failed");return data}
-function escapeHtml(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function renderProjects(){const list=$("#projectList");if(!projects.length){list.innerHTML='<div class="empty"><strong>Your first project starts here</strong>Create a project to keep references, findings, and builds together.</div>';return}list.innerHTML=projects.map(p=>'<div class="project" data-id="'+p.id+'"><strong>'+escapeHtml(p.name)+'</strong><small>'+escapeHtml(p.description||"No description yet")+' · '+escapeHtml(p.status)+'</small></div>').join("");list.querySelectorAll(".project").forEach(el=>el.addEventListener("click",()=>openProject(el.dataset.id)))}
-async function loadProjects(){try{const d=await api("/api/projects");projects=d.projects||[];renderProjects()}catch(e){$("#projectList").innerHTML='<div class="empty">Could not load projects. '+escapeHtml(e.message)+'</div>'}}
-async function openProject(projectId){try{const d=await api("/api/projects/"+projectId),p=d.project;addMessage("assistant","Project: "+p.name+"\n"+(p.description||"No description")+"\n\nReferences: "+d.references.length+"\nAnalyses: "+d.analyses.length+"\n\nAsk me to help with this project.");$("#prompt").value="Help me plan the next steps for project "+p.name+" (ID: "+p.id+")."}catch(e){toast(e.message)}}
-$("#newProject").addEventListener("click",()=>{$("#modal").classList.add("open");$("#projectName").focus()});$("#cancel").addEventListener("click",()=>$("#modal").classList.remove("open"));$("#modal").addEventListener("click",e=>{if(e.target.id==="modal")$("#modal").classList.remove("open")});
-$("#projectForm").addEventListener("submit",async e=>{e.preventDefault();const btn=e.submitter;btn.disabled=true;try{await api("/api/projects",{method:"POST",body:JSON.stringify({name:$("#projectName").value,description:$("#projectDescription").value})});$("#modal").classList.remove("open");$("#projectForm").reset();await loadProjects();toast("Project created")}catch(err){toast(err.message)}finally{btn.disabled=false}});
-function addMessage(role,text){const el=document.createElement("div");el.className="bubble "+role;el.textContent=text;$("#messages").append(el);$("#messages").scrollTop=$("#messages").scrollHeight}
-$("#chatForm").addEventListener("submit",async e=>{e.preventDefault();const input=$("#prompt"),btn=$("#sendBtn"),prompt=input.value.trim();if(!prompt)return;input.value="";addMessage("user",prompt);btn.disabled=true;btn.textContent="…";const pending=document.createElement("div");pending.className="bubble assistant";pending.textContent="Thinking…";$("#messages").append(pending);try{const d=await api("/api/agent/prompt",{method:"POST",body:JSON.stringify({prompt})});pending.textContent=d.text||"No text response."}catch(err){pending.textContent="I couldn't complete that request: "+err.message}finally{btn.disabled=false;btn.textContent="Send";$("#messages").scrollTop=$("#messages").scrollHeight}});
-$("#projectsNav").addEventListener("click",()=>$("#projectList").scrollIntoView({behavior:"smooth",block:"center"}));loadProjects();
-</script></body></html>
+const $ = (id) => document.getElementById(id);
+let currentProject = null;
+let projects = [];
+let busy = false;
+
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    ...options,
+    headers: { "content-type": "application/json", ...(options.headers || {}) }
+  });
+  let data = {};
+  try { data = await response.json(); } catch {}
+  if (!response.ok) throw new Error(data.error || "Request failed (" + response.status + ")");
+  return data;
+}
+function addLine(text, kind = "agent") {
+  const el = document.createElement("div");
+  el.className = kind;
+  el.textContent = text;
+  $("log").append(el);
+  $("log").scrollTop = $("log").scrollHeight;
+  return el;
+}
+function setBusy(value) {
+  busy = value;
+  $("send").disabled = value;
+  $("go").disabled = value;
+  $("send").textContent = value ? "…" : "↑";
+  $("go").textContent = value ? "…" : "↑";
+}
+function openBuilder(project, firstMessage) {
+  currentProject = project;
+  $("name").textContent = project.name;
+  $("log").replaceChildren();
+  $("home").hidden = true;
+  $("builder").hidden = false;
+  document.querySelector('[data-view="chat"]').click();
+  if (firstMessage) addLine(firstMessage, "me");
+}
+function showHome() {
+  $("builder").hidden = true;
+  $("home").hidden = false;
+  currentProject = null;
+  loadProjects();
+}
+async function loadProjects() {
+  try {
+    const data = await api("/api/projects");
+    projects = data.projects || [];
+    const root = $("projects");
+    root.replaceChildren();
+    if (!projects.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = "No projects yet. Start with a URL or describe what you want to investigate.";
+      root.append(empty);
+      return;
+    }
+    for (const project of projects.slice(0, 12)) {
+      const button = document.createElement("button");
+      button.className = "btn";
+      const title = document.createElement("strong");
+      title.textContent = project.name;
+      const detail = document.createElement("div");
+      detail.className = "small";
+      detail.textContent = project.description || project.status || "Project";
+      button.append(title, detail);
+      button.addEventListener("click", () => selectProject(project));
+      root.append(button);
+    }
+  } catch (error) {
+    $("projects").textContent = "Could not load projects: " + error.message;
+  }
+}
+async function selectProject(project) {
+  try {
+    const data = await api("/api/projects/" + encodeURIComponent(project.id));
+    openBuilder(data.project);
+    addLine("Project opened. " + data.references.length + " saved reference(s), " + data.analyses.length + " saved analysis record(s).");
+    if (data.analyses.length) {
+      const latest = data.analyses[0];
+      $("blueprint").textContent = latest.content_json || "Saved analysis is available, but has no readable content.";
+    }
+  } catch (error) {
+    alert(error.message);
+  }
+}
+async function createProjectFromReference(reference) {
+  const isUrl = /^https?:\/\//i.test(reference);
+  const name = isUrl ? (() => { try { return new URL(reference).hostname; } catch { return "Website investigation"; } })() : reference.slice(0, 55);
+  const created = await api("/api/projects", {
+    method: "POST",
+    body: JSON.stringify({ name: name || "New project", description: isUrl ? "Website reference: " + reference : reference })
+  });
+  const project = created.project;
+  await api("/api/projects/" + encodeURIComponent(project.id) + "/references", {
+    method: "POST",
+    body: JSON.stringify({
+      kind: isUrl ? "website" : "description",
+      title: isUrl ? "Reference website" : "Initial brief",
+      source_url: isUrl ? reference : "",
+      notes: isUrl ? "URL saved as a project reference. It has not yet been inspected." : reference
+    })
+  });
+  return project;
+}
+async function runAgent(prompt, includeProject = true) {
+  const pending = addLine("Pi is thinking…", "agent busy");
+  setBusy(true);
+  try {
+    const scopedPrompt = includeProject && currentProject
+      ? "Current Anything project: " + currentProject.name + " (ID: " + currentProject.id + "). Description: " + (currentProject.description || "None") + "\n\nUser request: " + prompt
+      : prompt;
+    const result = await api("/api/agent/prompt", {
+      method: "POST",
+      body: JSON.stringify({ prompt: scopedPrompt })
+    });
+    pending.className = "agent";
+    pending.textContent = result.text || "The agent returned no text.";
+  } catch (error) {
+    pending.className = "agent";
+    pending.textContent = "The agent couldn't complete this request: " + error.message;
+  } finally {
+    setBusy(false);
+  }
+}
+async function startFromReference() {
+  const box = $("ref");
+  const value = box.value.trim();
+  if (!value) {
+    box.parentElement.classList.remove("shake");
+    void box.offsetWidth;
+    box.parentElement.classList.add("shake");
+    box.focus();
+    return;
+  }
+  setBusy(true);
+  try {
+    const project = await createProjectFromReference(value);
+    openBuilder(project, value);
+    box.value = "";
+    await runAgent("Help me investigate this reference and create an evidence-backed blueprint. Reference: " + value + ". Be explicit about what you have and have not actually inspected. Do not claim to have browsed or captured it unless you used a tool that did so.", true);
+  } catch (error) {
+    alert("Could not start project: " + error.message);
+  } finally {
+    setBusy(false);
+    loadProjects();
+  }
+}
+async function sendMessage() {
+  const input = $("msg");
+  const value = input.value.trim();
+  if (!value || busy) return;
+  input.value = "";
+  addLine(value, "me");
+  await runAgent(value);
+}
+$("new").onclick = () => $("ref").focus();
+$("go").onclick = startFromReference;
+$("send").onclick = sendMessage;
+$("back").onclick = (event) => { event.preventDefault(); showHome(); };
+$("homeLink").onclick = (event) => { event.preventDefault(); showHome(); };
+document.querySelectorAll("[data-tab]").forEach((tab) => {
+  tab.onclick = () => {
+    document.querySelectorAll("[data-tab]").forEach((item) => item.classList.toggle("on", item === tab));
+    document.querySelectorAll("[data-panel]").forEach((panel) => { panel.hidden = panel.dataset.panel !== tab.dataset.tab; });
+  };
+});
+document.querySelectorAll("[data-view]").forEach((button) => {
+  button.onclick = () => {
+    document.querySelectorAll("[data-view]").forEach((item) => item.classList.toggle("on", item === button));
+    document.querySelector(".panes").classList.toggle("show-view", button.dataset.view === "view");
+  };
+});
+for (const id of ["ref", "msg"]) {
+  $(id).onkeydown = (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      $(id === "ref" ? "go" : "send").click();
+    }
+  };
+}
+loadProjects();
+</script>
+</body>
+</html>
