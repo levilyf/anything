@@ -63,7 +63,7 @@ iframe.loading{background:linear-gradient(90deg,#f4f4f4 25%,#e8e8e8 50%,#f4f4f4 
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
 @keyframes shimmer{to{background-position:-200% 0}}
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-@media(max-width:700px){
+@media(max-width:900px){
 .side{flex:1 1 100%;flex-direction:row;align-items:center;justify-content:space-between;border-right:0;border-bottom:1px solid #e5e5e5;padding:10px 16px}
 .side a{display:none}
 .home{align-content:flex-start}
@@ -73,12 +73,16 @@ textarea{font-size:16px}
 .builder{height:100vh;height:100dvh}
 header{padding:8px 16px;align-items:center}
 .switch{display:flex;gap:4px;margin-left:auto}
-.panes{flex-wrap:nowrap;overflow:hidden;min-height:0}
-.panes>*{flex:1 1 100%;min-height:0;height:100%}
-aside{min-height:0;height:100%;overflow:hidden}
+.panes{flex-direction:column;flex-wrap:nowrap;overflow:hidden;min-height:0}
+.panes>*{flex:1 1 0;min-height:0;min-width:0;width:100%;height:auto}
+aside{min-height:0;height:auto;overflow:hidden}
 #log{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
-.view{margin:0 8px 8px;min-height:0}
+.view{flex:1 1 0;margin:0 8px 8px;min-height:0;width:calc(100% - 16px)}
 .panes:not(.show-view) .view,.panes.show-view aside{display:none}
+.switch{display:flex;gap:4px;margin-left:auto}
+header{gap:8px}
+header .project-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header .switch .btn{padding:0 10px;min-height:38px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
@@ -401,6 +405,16 @@ async function runAgent(prompt, includeProject = true) {
     });
     pending.className = "agent";
     renderMarkdown(pending, result.text || "The agent returned no text.");
+    if (currentProject) {
+      try {
+        const refreshed = await api("/api/projects/" + encodeURIComponent(currentProject.id));
+        if (refreshed.analyses?.length) {
+          const latest = refreshed.analyses[0];
+          try { $("blueprint").textContent = JSON.stringify(JSON.parse(latest.content_json), null, 2); }
+          catch { $("blueprint").textContent = latest.content_json || "Saved analysis is empty."; }
+        }
+      } catch {}
+    }
   } catch (error) {
     pending.className = "agent";
     pending.textContent = "The agent couldn't complete this request: " + error.message;
