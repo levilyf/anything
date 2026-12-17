@@ -322,6 +322,38 @@ function renderMarkdown(el, markdown) {
   }
   flushParagraph();
 }
+function renderMarkdown(el, markdown) {
+  const source = String(markdown || "");
+  if (!window.marked || !window.DOMPurify) return renderMarkdownFallback(el, source);
+  const html = window.marked.parse(source, { gfm: true, breaks: false, pedantic: false });
+  el.innerHTML = window.DOMPurify.sanitize(html, { USE_PROFILES: { html: true } });
+  el.querySelectorAll("a").forEach((a) => {
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+  });
+  el.querySelectorAll("pre > code").forEach((code) => {
+    const pre = code.parentElement;
+    const lang = [...code.classList].find((name) => name.startsWith("language-"))?.slice(9) || "code";
+    if (window.hljs && lang !== "code" && window.hljs.getLanguage(lang)) {
+      try { window.hljs.highlightElement(code); } catch {}
+    }
+    if (!pre.querySelector(".code-tools")) {
+      const bar = document.createElement("div");
+      bar.className = "code-tools";
+      const label = document.createElement("span");
+      label.textContent = lang;
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.textContent = "Copy";
+      copy.onclick = async () => {
+        try { await navigator.clipboard.writeText(code.textContent); copy.textContent = "Copied"; }
+        catch { copy.textContent = "Unavailable"; }
+      };
+      bar.append(label, copy);
+      pre.append(bar);
+    }
+  });
+}
 function addLine(text, kind = "agent") {
   const el = document.createElement("div");
   el.className = kind;
