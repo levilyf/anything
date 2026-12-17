@@ -73,9 +73,11 @@ textarea{font-size:16px}
 .builder{height:100vh;height:100dvh}
 header{padding:8px 16px;align-items:center}
 .switch{display:flex;gap:4px;margin-left:auto}
-.panes{flex-wrap:nowrap;overflow:hidden}
-.panes>*{flex:1 1 100%;min-height:0}
-.view{margin:0 8px 8px}
+.panes{flex-wrap:nowrap;overflow:hidden;min-height:0}
+.panes>*{flex:1 1 100%;min-height:0;height:100%}
+aside{min-height:0;height:100%;overflow:hidden}
+#log{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+.view{margin:0 8px 8px;min-height:0}
 .panes:not(.show-view) .view,.panes.show-view aside{display:none}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
