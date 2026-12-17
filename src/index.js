@@ -28,8 +28,89 @@ const json = (data, status = 200) => Response.json(data, {
 const makeId = () => crypto.randomUUID();
 const clean = (value, max = 500) => String(value ?? "").trim().slice(0, max);
 
+function safePublicUrl(input) {
+  let url;
+  try { url = new URL(input); } catch { throw new Error("Enter a valid public website URL."); }
+  if (!["http:", "https:"].includes(url.protocol)) throw new Error("Only HTTP and HTTPS websites can be inspected.");
+  if (url.username || url.password) throw new Error("URLs containing credentials are not allowed.");
+  const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, "");
+  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
+      /^(127\\.|10\\.|192\\.168\\.|169\\.254\\.|0\\.)/.test(host) ||
+      /^172\\.(1[6-9]|2[0-9]|3[01])\\./.test(host) || host === "::1" || host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80:")) {
+    throw new Error("Private and local network addresses cannot be inspected.");
+  }
+  return url;
+}
+
+async function inspectPublicWebsite(input) {
+  let url = safePublicUrl(input);
+  let response;
+  for (let redirects = 0; redirects < 5; redirects++) {
+    response = await fetch(url.toString(), {
+      redirect: "manual",
+      headers: { "user-agent": "Anything-Website-Inspector/1.0", "accept": "text/html,application/xhtml+xml" },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (![301,302,303,307,308].includes(response.status)) break;
+    const location = response.headers.get("location");
+    if (!location) break;
+    url = safePublicUrl(new URL(location, url).toString());
+  }
+  if (!response) throw new Error("The website did not respond.");
+  const contentType = response.headers.get("content-type") || "";
+  if (!response.ok) throw new Error("Website returned HTTP " + response.status + ".");
+  if (!/text\\/(html|xhtml)/i.test(contentType)) throw new Error("The URL did not return an HTML page (content type: " + contentType + ").");
+  const raw = (await response.text()).slice(0, 1200000);
+  const title = (raw.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i)?.[1] || "").replace(/<[^>]+>/g," ").replace(/\\s+/g," ").trim();
+  const meta = [...raw.matchAll(/<meta\\b([^>]+)>/gi)].slice(0,100).map(m => {
+    const a = m[1], name = (a.match(/(?:name|property)=["']([^"']+)/i)?.[1] || "").toLowerCase();
+    const content = a.match(/content=["']([^"']*)/i)?.[1] || "";
+    return name && content ? {name,content:content.slice(0,300)} : null;
+  }).filter(Boolean);
+  const headings = [...raw.matchAll(/<h([1-6])\\b[^>]*>([\\s\\S]*?)<\\/h\\1>/gi)].slice(0,80).map(m => ({
+    level:Number(m[1]), text:m[2].replace(/<[^>]+>/g," ").replace(/\\s+/g," ").trim().slice(0,220)
+  })).filter(x=>x.text);
+  const links = [...raw.matchAll(/<a\\b([^>]*?)href=["']([^"'#]+)["']([^>]*)>([\\s\\S]*?)<\\/a>/gi)].slice(0,160).map(m => {
+    let href; try { href = new URL(m[2],url).toString(); } catch { return null; }
+    return {text:m[4].replace(/<[^>]+>/g," ").replace(/\\s+/g," ").trim().slice(0,120),url:href};
+  }).filter(Boolean);
+  const scripts = [...raw.matchAll(/<script\\b([^>]*)>/gi)].slice(0,80).map(m => m[1].match(/src=["']([^"']+)/i)?.[1]).filter(Boolean).map(src => { try { return new URL(src,url).toString(); } catch { return null; } }).filter(Boolean);
+  const stylesheets = [...raw.matchAll(/<link\\b([^>]*?)>/gi)].filter(m=>/rel=["']stylesheet["']/i.test(m[1])).slice(0,40).map(m=>m[1].match(/href=["']([^"']+)/i)?.[1]).filter(Boolean).map(href=>{try{return new URL(href,url).toString()}catch{return null}}).filter(Boolean);
+  const images = [...raw.matchAll(/<img\\b([^>]+)>/gi)].slice(0,80).map(m => {
+    const src=m[1].match(/src=["']([^"']+)/i)?.[1]; if(!src)return null;
+    let absolute; try{absolute=new URL(src,url).toString()}catch{return null}
+    return {src:absolute,alt:(m[1].match(/alt=["']([^"']*)/i)?.[1]||"").slice(0,180)};
+  }).filter(Boolean);
+  const forms = [...raw.matchAll(/<form\\b([^>]*)>/gi)].slice(0,30).map(m=>({
+    action:m[1].match(/action=["']([^"']*)/i)?.[1]||"",
+    method:(m[1].match(/method=["']([^"']*)/i)?.[1]||"get").toLowerCase()
+  }));
+  const frameworkSignals = [];
+  const haystack = raw.slice(0,1200000);
+  for (const [label,pattern] of [
+    ["Next.js",/__NEXT_DATA__|_next\\/static|next\\/dist/i],
+    ["Nuxt",/__NUXT__|_nuxt\\//i],["React",/react(?:-dom)?(?:\\.production)?\\.min\\.js|data-reactroot/i],
+    ["Vue",/vue(?:\\.runtime)?(?:\\.global)?(?:\\.prod)?\\.js|data-v-[a-f0-9]+/i],
+    ["Angular",/ng-version=|angular(?:\\.min)?\\.js/i],["Svelte",/svelte(?:-internal)?/i],
+    ["WordPress",/wp-content\\/|wp-includes\\//i],["Shopify",/cdn\\.shopify\\.com|Shopify\\.theme/i],
+    ["Webflow",/webflow\\.js|data-wf-page/i],["Vite",/@vite\\/client|vite\\/modulepreload/i]
+  ]) if(pattern.test(haystack)) frameworkSignals.push(label);
+  const visibleText = raw.replace(/<(script|style|noscript|svg)\\b[\\s\\S]*?<\\/\\1>/gi," ").replace(/<[^>]+>/g," ").replace(/&nbsp;/gi," ").replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">").replace(/\\s+/g," ").trim().slice(0,5000);
+  return {
+    inspected_url:url.toString(), http_status:response.status, content_type:contentType,
+    fetched_at:new Date().toISOString(), inspection_mode:"static HTTP/HTML inspection; JavaScript was not executed and no browser screenshot was captured",
+    page:{title,description:meta.find(x=>x.name==="description")?.content||"",language:raw.match(/<html[^>]*lang=["']([^"']+)/i)?.[1]||"",meta},
+    structure:{headings,links:links.slice(0,100),forms,images:images.slice(0,50)},
+    assets:{scripts,stylesheets},
+    framework_signals:frameworkSignals,
+    visible_text_excerpt:visibleText,
+    limitations:["This is source-level inspection of the returned HTML, not a rendered browser session.","Client-side content loaded only after JavaScript execution may be missing.","Interactions, computed CSS, responsive breakpoints, authenticated pages, and network activity are not verified."]
+  };
+}
+
 function installAnythingTools(registry, db, rea) {
   const ProjectId = obj({ project_id: str() });
+  const WebsiteInspection = obj({ project_id: str(), url: str() });
   registry.install({
     name: "anything_workspace",
     sections: [{
@@ -37,7 +118,7 @@ function installAnythingTools(registry, db, rea) {
       render: () => [
         "You are the private Anything workspace agent.",
         "Help investigate authorized digital references and turn findings into evidence-backed implementation plans.",
-        "When asked to inspect or reverse-engineer a website or app, first call rea_list_tools, then use the relevant official REA tools through rea_call_tool. Do not simulate REA analysis with guesses or generic advice.",
+        "For a public website URL, call inspect_website with the current project ID and URL before making claims. This tool performs real static HTTP/HTML inspection and saves the findings. Be explicit that it does not render pages or execute JavaScript. Use official REA tools only when the input is a native binary or a capability genuinely matches REA's discovered tools. Never claim browser-based inspection unless it actually occurred.",
         "Clearly distinguish observed facts, inferences, and unknowns. Never claim to have inspected a source unless a tool actually did so. If REA is unavailable or a capability is missing, say so plainly.",
         "Do not claim perfect cloning. Ask before destructive actions, exports, or deployments."
       ].join("\n")
@@ -63,6 +144,24 @@ function installAnythingTools(registry, db, rea) {
           if (!project) return { output: [{ type: "text", text: "Project not found." }] };
           const refs = await db.prepare("SELECT id,kind,title,source_url,notes FROM project_references WHERE project_id=? ORDER BY created_at DESC").bind(project_id).all();
           return { output: [{ type: "text", text: JSON.stringify({ project, references: refs.results ?? [] }) }] };
+        }
+      },
+      {
+        name: "inspect_website",
+        description: "Fetch and inspect the public HTML source of a website. Extract its title, metadata, headings, links, forms, images, script and stylesheet URLs, and framework clues. This is static HTTP inspection, not a rendered browser or JavaScript execution.",
+        parameters: WebsiteInspection,
+        replay: "never",
+        async execute({ project_id, url }) {
+          const project = await db.prepare("SELECT id FROM projects WHERE id=?").bind(project_id).first();
+          if (!project) return { output: [{ type: "text", text: "Project not found." }] };
+          const findings = await inspectPublicWebsite(url);
+          const id = makeId();
+          await db.prepare("INSERT INTO analyses (id,project_id,title,content_json,confidence) VALUES (?,?,?,?,?)")
+            .bind(id,project_id,"Website source inspection: "+findings.page.title,JSON.stringify(findings),"source-observed").run();
+          await db.prepare("UPDATE projects SET updated_at=datetime('now') WHERE id=?").bind(project_id).run();
+          await db.prepare("INSERT INTO activity_events (id,project_id,event_type,summary) VALUES (?,?,'website.inspected',?)")
+            .bind(makeId(),project_id,"Inspected public HTML for "+findings.inspected_url).run();
+          return { output: [{ type: "text", text: JSON.stringify(findings) }] };
         }
       },
       {
