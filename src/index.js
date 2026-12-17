@@ -28,7 +28,7 @@ const json = (data, status = 200) => Response.json(data, {
 const makeId = () => crypto.randomUUID();
 const clean = (value, max = 500) => String(value ?? "").trim().slice(0, max);
 
-function installAnythingTools(registry, db) {
+function installAnythingTools(registry, db, rea) {
   const ProjectId = obj({ project_id: str() });
   registry.install({
     name: "anything_workspace",
@@ -63,6 +63,29 @@ function installAnythingTools(registry, db) {
           const refs = await db.prepare("SELECT id,kind,title,source_url,notes FROM project_references WHERE project_id=? ORDER BY created_at DESC").bind(project_id).all();
           return { output: [{ type: "text", text: JSON.stringify({ project, references: refs.results ?? [] }) }] };
         }
+      },
+      {
+        name: "rea_list_tools",
+        description: "List the real tools exposed by the official REA MCP server. Call this first to discover available REA capabilities and their input schemas.",
+        parameters: obj({}),
+        replay: "safe",
+        async execute() {
+          const result = await rea.listTools();
+          return { output: [{ type: "text", text: JSON.stringify(result) }] };
+        }
+      },
+      {
+        name: "rea_call_tool",
+        description: "Call a tool on the official REA MCP server. First use rea_list_tools to discover valid tool names and input schemas. Pass arguments_json as a JSON object string matching the selected tool's input schema.",
+        parameters: obj({ tool_name: str(), arguments_json: str() }),
+        replay: "never",
+        async execute({ tool_name, arguments_json }) {
+          let args;
+          try { args = JSON.parse(arguments_json || "{}"); }
+          catch { return { output: [{ type: "text", text: "arguments_json must be valid JSON." }] }; }
+          const result = await rea.callTool(tool_name, args);
+          return { output: [{ type: "text", text: JSON.stringify(result) }] };
+        }
       }
     ]
   });
@@ -72,9 +95,14 @@ export class Assistant extends DurableObject {
   registry;
   harness;
   lifecycle;
+  ctx;
+  env;
+  reaRequestId = 1;
 
   constructor(ctx, env) {
     super(ctx, env);
+    this.ctx = ctx;
+    this.env = env;
     this.registry = createRegistry();
     const models = createModels();
     const nvidia = createProvider({
@@ -94,7 +122,100 @@ export class Assistant extends DurableObject {
       defaults: { model: selectedModel, maxTurns: 8 }
     });
     this.lifecycle = Lifecycle.install(this).use(this.harness);
-    installAnythingTools(this.registry, env.DB);
+    installAnythingTools(this.registry, env.DB, { listTools: () => this.reaListTools(), callTool: (name,args) => this.reaCallTool(name,args) });
+  }
+
+  async parseReaResponse(response) {
+    const body = await response.text();
+    if (!response.ok) throw new Error(`REA MCP HTTP ${response.status}: ${body.slice(0,500)}`);
+    if (!body) return null;
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("text/event-stream")) {
+      const events = body.split(/\r?\n/).filter(line => line.startsWith("data:")).map(line => line.slice(5).trim()).filter(Boolean);
+      for (let i = events.length - 1; i >= 0; i--) {
+        try { return JSON.parse(events[i]); } catch {}
+      }
+      throw new Error("REA returned an unreadable event-stream response.");
+    }
+    try { return JSON.parse(body); }
+    catch { throw new Error("REA returned an unreadable response."); }
+  }
+
+  async reaPost(payload, sessionId) {
+    const headers = {
+      "authorization": `Bearer ${this.env.REA_PROXY_TOKEN}`,
+      "content-type": "application/json",
+      "accept": "application/json, text/event-stream"
+    };
+    if (sessionId) headers["mcp-session-id"] = sessionId;
+    const response = await fetch("https://anything-rea.onrender.com/mcp", {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload)
+    });
+    const newSessionId = response.headers.get("mcp-session-id");
+    const parsed = await this.parseReaResponse(response);
+    return { parsed, sessionId: newSessionId || sessionId, status: response.status };
+  }
+
+  async ensureReaSession() {
+    let sessionId = await this.ctx.storage.get("rea_mcp_session_id");
+    if (sessionId) return sessionId;
+    const init = await this.reaPost({
+      jsonrpc: "2.0",
+      id: this.reaRequestId++,
+      method: "initialize",
+      params: {
+        protocolVersion: "2025-03-26",
+        capabilities: {},
+        clientInfo: { name: "anything-workspace", version: "0.1.0" }
+      }
+    });
+    if (init.parsed?.error) throw new Error(init.parsed.error.message || "REA MCP initialization failed.");
+    sessionId = init.sessionId;
+    if (!sessionId) throw new Error("REA MCP server did not return a session ID.");
+    await this.ctx.storage.put("rea_mcp_session_id", sessionId);
+    await this.reaPost({ jsonrpc: "2.0", method: "notifications/initialized" }, sessionId);
+    return sessionId;
+  }
+
+  async reaRpc(method, params = {}) {
+    let sessionId = await this.ensureReaSession();
+    let result;
+    try {
+      result = await this.reaPost({
+        jsonrpc: "2.0",
+        id: this.reaRequestId++,
+        method,
+        params
+      }, sessionId);
+    } catch (error) {
+      if (!String(error?.message || "").includes("404") && !String(error?.message || "").includes("session")) throw error;
+      await this.ctx.storage.delete("rea_mcp_session_id");
+      sessionId = await this.ensureReaSession();
+      result = await this.reaPost({
+        jsonrpc: "2.0",
+        id: this.reaRequestId++,
+        method,
+        params
+      }, sessionId);
+    }
+    if (result.parsed?.error) throw new Error(result.parsed.error.message || "REA MCP request failed.");
+    return result.parsed?.result ?? result.parsed;
+  }
+
+  async reaListTools() {
+    const result = await this.reaRpc("tools/list");
+    const tools = result?.tools ?? [];
+    await this.ctx.storage.put("rea_mcp_tools", tools);
+    return tools;
+  }
+
+  async reaCallTool(name, args) {
+    const tools = await this.ctx.storage.get("rea_mcp_tools") || await this.reaListTools();
+    const selected = tools.find(tool => tool.name === name);
+    if (!selected) throw new Error(`Unknown REA tool "${name}". Call rea_list_tools to see available tools.`);
+    return await this.reaRpc("tools/call", { name, arguments: args });
   }
 
   async ask(prompt) {
