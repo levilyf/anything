@@ -24,15 +24,15 @@ h2{font-size:15px;margin-top:56px}
 textarea{flex:1;min-width:0;border:0;resize:vertical;font:15px Geist,sans-serif;padding:6px;max-height:220px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
 .grid button{min-height:110px;height:auto;text-align:left;padding:14px;overflow-wrap:anywhere}
-.builder{display:flex;flex-direction:column;height:100vh;height:100dvh}
-header{display:flex;gap:16px;padding:16px;align-items:center;border-bottom:1px solid #e5e5e5}
-.panes{flex:1;display:flex;flex-wrap:wrap;min-height:0;overflow:auto}
-aside{flex:1 1 320px;display:flex;flex-direction:column;gap:12px;padding:12px;min-height:360px}
-#log{flex:1;overflow:auto;display:flex;flex-direction:column;gap:12px;line-height:1.5}
+.builder{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+header{display:flex;flex:0 0 auto;gap:16px;padding:16px;align-items:center;border-bottom:1px solid #e5e5e5}
+.panes{flex:1 1 0;display:flex;flex-wrap:wrap;min-height:0;overflow:hidden}
+aside{flex:1 1 320px;display:flex;flex-direction:column;gap:12px;padding:12px;min-height:0;min-width:0;overflow:hidden}
+#log{flex:1 1 0;min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;display:flex;flex-direction:column;gap:12px;line-height:1.5;padding:2px 2px 8px}
 #log .me{align-self:flex-end;background:#ededed;border-radius:12px;padding:10px 14px;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere}
-#log .agent{align-self:flex-start;max-width:95%;white-space:pre-wrap;overflow-wrap:anywhere}
+#log .agent{align-self:flex-start;max-width:95%;white-space:normal;overflow-wrap:anywhere}\n#log .agent p{margin:0 0 10px}\n#log .agent p:last-child{margin-bottom:0}\n#log .agent h1,#log .agent h2,#log .agent h3{font-size:14px;text-align:left;letter-spacing:0;margin:14px 0 6px}\n#log .agent ul,#log .agent ol{margin:4px 0 10px;padding-left:22px}\n#log .agent li{margin:3px 0}\n#log .agent code{background:#f2f2f2;border-radius:4px;padding:1px 4px;font:12px ui-monospace,monospace}\n#log .agent blockquote{margin:8px 0;padding-left:10px;border-left:2px solid #ddd;color:#666}
 #log .statusline{color:#737373;font-size:12px}
-.view{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;margin:0 12px 12px;background:#fff;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden;min-height:480px}
+.view{flex:999 1 560px;min-width:0;min-height:0;display:flex;flex-direction:column;margin:0 12px 12px;background:#fff;border:1px solid #e5e5e5;border-radius:12px;overflow:hidden}
 .tabs{display:flex;gap:4px;padding:6px;border-bottom:1px solid #e5e5e5;flex-wrap:wrap}
 iframe,pre{flex:1;border:0;margin:0;padding:16px;width:100%;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.6 ui-monospace,monospace}
 .switch{display:none}
@@ -129,10 +129,66 @@ async function api(path, options = {}) {
   if (!response.ok) throw new Error(data.error || "Request failed (" + response.status + ")");
   return data;
 }
+function appendInline(parent, text) {
+  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)/g;
+  let last = 0;
+  for (const match of text.matchAll(pattern)) {
+    if (match.index > last) parent.append(document.createTextNode(text.slice(last, match.index)));
+    const token = match[0];
+    const node = token.startsWith("**") ? document.createElement("strong")
+      : token.startsWith("*") ? document.createElement("em")
+      : document.createElement("code");
+    node.textContent = token.startsWith("**") ? token.slice(2, -2) : token.slice(1, -1);
+    parent.append(node);
+    last = match.index + token.length;
+  }
+  if (last < text.length) parent.append(document.createTextNode(text.slice(last)));
+}
+function renderMarkdown(el, markdown) {
+  el.replaceChildren();
+  const lines = String(markdown || "").replace(/\r/g, "").split("\n");
+  let list = null, listType = "";
+  let paragraph = [];
+  const flushParagraph = () => {
+    if (!paragraph.length) return;
+    const p = document.createElement("p");
+    appendInline(p, paragraph.join(" "));
+    el.append(p); paragraph = [];
+  };
+  const closeList = () => { list = null; listType = ""; };
+  for (const line of lines) {
+    const trimmed = line.trim();
+    const heading = /^(#{1,3})\s+(.+)$/.exec(trimmed);
+    const unordered = /^[-*+]\s+(.+)$/.exec(trimmed);
+    const ordered = /^\d+[.)]\s+(.+)$/.exec(trimmed);
+    if (!trimmed) { flushParagraph(); closeList(); continue; }
+    if (/^---+$/.test(trimmed)) { flushParagraph(); closeList(); el.append(document.createElement("hr")); continue; }
+    if (heading) {
+      flushParagraph(); closeList();
+      const h = document.createElement("h" + heading[1].length);
+      appendInline(h, heading[2]); el.append(h); continue;
+    }
+    if (unordered || ordered) {
+      flushParagraph();
+      const type = unordered ? "ul" : "ol";
+      if (!list || listType !== type) { closeList(); list = document.createElement(type); listType = type; el.append(list); }
+      const li = document.createElement("li");
+      appendInline(li, (unordered || ordered)[1]); list.append(li); continue;
+    }
+    if (trimmed.startsWith(">")) {
+      flushParagraph(); closeList();
+      const quote = document.createElement("blockquote");
+      appendInline(quote, trimmed.replace(/^>\s?/, "")); el.append(quote); continue;
+    }
+    closeList(); paragraph.push(trimmed);
+  }
+  flushParagraph();
+}
 function addLine(text, kind = "agent") {
   const el = document.createElement("div");
   el.className = kind;
-  el.textContent = text;
+  if (kind === "agent") renderMarkdown(el, text);
+  else el.textContent = text;
   $("log").append(el);
   $("log").scrollTop = $("log").scrollHeight;
   return el;
@@ -232,7 +288,7 @@ async function runAgent(prompt, includeProject = true) {
       body: JSON.stringify({ prompt: scopedPrompt })
     });
     pending.className = "agent";
-    pending.textContent = result.text || "The agent returned no text.";
+    renderMarkdown(pending, result.text || "The agent returned no text.");
   } catch (error) {
     pending.className = "agent";
     pending.textContent = "The agent couldn't complete this request: " + error.message;
