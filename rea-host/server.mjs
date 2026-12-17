@@ -20,6 +20,8 @@ let stderrBuffer = "";
 let selfTestStarted = false;
 let mcpVerified = false;
 let toolCount = 0;
+let smokeToolName = "";
+let smokeToolOk = false;
 
 const rea = spawn("rea", [
   "mcp", "--http", "--host", "127.0.0.1", "--port", String(reaPort)
@@ -107,6 +109,34 @@ async function runMcpSelfTest() {
     mcpVerified = tools.length > 0;
     console.log(`REA MCP self-test ${mcpVerified ? "PASSED" : "FAILED"}: ${toolCount} tools exposed.`);
     if (tools.length) console.log("REA tool sample:", tools.slice(0, 12).map(tool => tool.name).join(", "));
+
+    const safeReadOnlyTool = tools.find(tool =>
+      /^(list|get|read|show|describe|help|version|status|capabilities|info)[_-]/i.test(tool.name) &&
+      (!Array.isArray(tool.inputSchema?.required) || tool.inputSchema.required.length === 0)
+    );
+    if (safeReadOnlyTool) {
+      smokeToolName = safeReadOnlyTool.name;
+      const callResponse = await fetch(`http://127.0.0.1:${reaPort}/mcp`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "accept": "application/json, text/event-stream",
+          "mcp-session-id": sessionId
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: { name: smokeToolName, arguments: {} }
+        })
+      });
+      const callResult = await readMcpResponse(callResponse);
+      smokeToolOk = !callResult?.result?.isError && !callResult?.error;
+      console.log(`REA read-only tool smoke test ${smokeToolOk ? "PASSED" : "FAILED"}: ${smokeToolName}`);
+      if (!smokeToolOk) console.error("REA smoke-test result:", JSON.stringify(callResult).slice(0, 700));
+    } else {
+      console.log("REA smoke test skipped: no safe no-argument read-only tool found.");
+    }
   } catch (error) {
     console.error("REA MCP self-test failed:", error.message);
   } finally {
@@ -161,7 +191,7 @@ const server = http.createServer((req, res) => {
   if (req.method === "GET" && req.url === "/healthz") {
     const healthy = ready && !childExited;
     res.writeHead(healthy ? 200 : 503, { "content-type": "application/json", "cache-control": "no-store" });
-    res.end(JSON.stringify({ ok: healthy, engine: "rea-agents@7.1.0", mcpVerified, toolCount }));
+    res.end(JSON.stringify({ ok: healthy, engine: "rea-agents@7.1.0", mcpVerified, toolCount, smokeToolName, smokeToolOk }));
     return;
   }
 
